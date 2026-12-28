@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liga</title>
+<meta name="claude:search" content="Program do prowadzenia ligi piłkarskiej z kolegami w grze FC. Dodajesz graczy i ich drużyny, program układa terminarz każdy z każdym (z rewanżem lub bez), wpisujesz wyniki meczów, a tabela liczy punkty, bramki i różnicę bramek; na koniec finał lub półfinały z karnymi i ekran mistrza. Ciemnozielone boisko z białymi liniami i złotym akcentem; turniej FIFA, liga z kumplami, tabela ligowa.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&family=JetBrains+Mono:wght@700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0a120d;--pitch:#0f3a22;--pitch2:#124628;--panel:#132219;--panel2:#1c2f23;--ink:#f1f6f2;--mut:#93ab9b;--line:#2a4433;--gold:#ffc83d;--grn:#2ecc71;--red:#ff5a5f;--blue:#5ab0ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{border:0;border-radius:12px;background:var(--panel2);min-height:44px;cursor:pointer;touch-action:manipulation;padding:0 14px}
+button:active{filter:brightness(1.25);transform:translateY(1px)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.35;cursor:not-allowed}
+input{background:#08100b;border:2px solid var(--line);border-radius:12px;min-height:48px;padding:0 12px;font-size:16px}
+input:focus{border-color:var(--grn);outline:none}
+.mono{font-family:'JetBrains Mono',monospace}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{position:relative;overflow:hidden;background:linear-gradient(180deg,var(--pitch2),var(--pitch));border-bottom:3px solid var(--gold);padding:18px 16px 14px}
+.hero svg.lines{position:absolute;inset:0;width:100%;height:100%;opacity:.18}
+.hero .in{position:relative;max-width:1100px;margin:0 auto;display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.hero h1{margin:0 auto 0 0;font-size:clamp(32px,7vw,52px);font-weight:900;line-height:1.02}
+.hero h1 small{display:block;font-size:15px;font-weight:700;color:var(--gold);letter-spacing:.02em}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{font-weight:800;background:rgba(0,0,0,.3)}
+.tabs button[aria-pressed=true]{background:var(--gold);color:#1a1300}
+</style>
+<header class="hero">
+  <svg class="lines" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2"><rect x="10" y="10" width="380" height="100"/><line x1="200" y1="10" x2="200" y2="110"/><circle cx="200" cy="60" r="22"/><rect x="10" y="35" width="40" height="50"/><rect x="350" y="35" width="40" height="50"/></g></svg>
+  <div class="in">
+    <h1><small id="sub">TURNIEJ FC Z KOLEGAMI</small>Liga</h1>
+    <nav class="tabs" id="tabs" hidden><button data-t="tab">Tabela</button><button data-t="mat">Mecze</button><button data-t="po" id="tabPo">Finał</button><button data-t="set">⚙</button></nav>
+  </div>
+</header>
+
+<style>
+.wrap{max-width:1100px;margin:0 auto;padding:14px}
+.card{background:var(--panel);border-radius:18px;padding:18px}
+.setup{max-width:560px;margin:2vh auto 0}
+.setup h2{margin:0 0 4px;font-size:30px;font-weight:900;line-height:1.05}
+.setup p{margin:0 0 14px;color:var(--mut)}
+.lbl{font-size:13px;font-weight:800;color:var(--mut);margin:16px 0 6px;letter-spacing:.02em}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px;gap:6px;margin-bottom:6px}
+.prow button{padding:0;color:#ff9a9d;font-size:18px}
+.add{width:100%;border:2px dashed var(--line);background:transparent;font-weight:800}
+.opts{display:grid;gap:8px}
+.opt{text-align:start;padding:10px 14px;border:3px solid transparent}
+.opt b{display:block}.opt small{color:var(--mut)}
+.opt[aria-pressed=true]{border-color:var(--grn);background:#173a26}
+.go{width:100%;margin-top:18px;background:var(--grn);color:#062010;font-weight:900;font-size:20px;min-height:58px}
+.warn{color:var(--gold);font-size:14px;min-height:20px;margin-top:8px}
+</style>
+<section class="wrap" id="vSetup">
+  <div class="card setup">
+    <h2>Nowa liga</h2>
+    <p>Wpisz graczy i drużyny, którymi grają. Program sam ułoży terminarz.</p>
+    <div class="lbl">GRACZE I DRUŻYNY</div>
+    <div id="plist"></div>
+    <button class="add" id="addP">+ Dodaj gracza</button>
+    <div class="lbl">SYSTEM GRY</div>
+    <div class="opts" id="optTwo">
+      <button class="opt" data-v="0"><b>Każdy z każdym raz</b><small>Krócej – dobre przy wielu graczach</small></button>
+      <button class="opt" data-v="1"><b>Mecz i rewanż</b><small>Każda para gra dwa razy</small></button>
+    </div>
+    <div class="lbl">PO LIDZE</div>
+    <div class="opts" id="optPo">
+      <button class="opt" data-v="none"><b>Bez finału</b><small>Mistrzem jest lider tabeli</small></button>
+      <button class="opt" data-v="final"><b>Finał</b><small>1. i 2. miejsce grają o tytuł</small></button>
+      <button class="opt" data-v="semi"><b>Półfinały + finał</b><small>Najlepsza czwórka: 1–4 i 2–3 (min. 4 graczy)</small></button>
+    </div>
+    <div class="warn" id="warn"></div>
+    <button class="go" id="start">Start ligi ⚽</button>
+  </div>
+</section>
+
+<style>
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;color:var(--mut);font-weight:800}
+td{font-family:'JetBrains Mono',monospace;font-weight:700}
+th.pl,td.pl{text-align:start;white-space:normal;min-width:9em}
+td.pl{font-family:Archivo}
+td.pl b{display:block;font-size:16px}
+td.pl small{color:var(--mut);font-weight:600}
+td.pos{width:2.4em;color:var(--mut)}
+tr.q td.pos{color:var(--gold)}
+tr.q td:first-child{box-shadow:inset 4px 0 0 var(--gold)}
+td.pts{font-size:19px;color:var(--gold)}
+.form{display:inline-flex;gap:3px}
+.form i{width:18px;height:18px;border-radius:4px;display:inline-grid;place-items:center;font:800 11px Archivo;font-style:normal;color:#06140b}
+.form .W{background:var(--grn)}.form .D{background:#c9d1cb}.form .L{background:var(--red);color:#fff}
+.prog{display:flex;align-items:center;gap:12px;margin:0 0 14px;flex-wrap:wrap}
+.bar{flex:1;min-width:160px;height:12px;background:#08100b;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--grn);border-radius:99px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;margin-top:14px}
+.fact{background:var(--panel2);border-radius:14px;padding:12px 14px}
+.fact small{display:block;color:var(--mut);font-size:13px;font-weight:700}
+.fact b{font-size:18px}
+.fact span{display:block;color:var(--mut);font-size:14px}
+.pl small{display:block}
+@media(max-width:560px){.x{display:none}th,td{padding:9px 4px}th.pl,td.pl{min-width:7em}}
+.legend{font-size:13px;color:var(--mut);margin-top:10px}
+</style>
+<section class="wrap" id="vTab" hidden>
+  <div class="card">
+    <div class="prog"><b id="progTxt"></b><div class="bar"><i id="progBar"></i></div></div>
+    <div class="tbl"><table id="table"></table></div>
+    <div class="legend" id="legend"></div>
+    <div class="facts" id="facts"></div>
+  </div>
+</section>
+
+<style>
+.round{margin-bottom:16px}
+.round h3{margin:0 0 8px;font-size:15px;color:var(--gold);font-weight:900;letter-spacing:.02em}
+.round .bye{font-size:14px;color:var(--mut);margin:-4px 0 8px}
+.m{background:var(--panel);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px;border:2px solid transparent}
+.m.done{border-color:#1f6b3e;background:#11291b}
+.m .h{text-align:end}.m .a{text-align:start}
+.m .h b,.m .a b{display:block;font-size:16px;overflow-wrap:anywhere}
+.m .h small,.m .a small{color:var(--mut);font-size:13px;overflow-wrap:anywhere}
+.sc{display:flex;align-items:center;gap:4px}
+.sc input{width:52px;min-height:48px;text-align:center;font:800 22px 'JetBrains Mono',monospace;padding:0}
+.sc span{font:800 22px 'JetBrains Mono',monospace;color:var(--mut)}
+.m .act{grid-column:1/-1;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.m .act button{min-height:38px;font-size:14px;font-weight:800}
+.m .act .sv{background:var(--grn);color:#062010}
+.m .act .cl{color:var(--mut);background:transparent}
+.m .win b{color:var(--gold)}
+.pen{grid-column:1/-1;display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:14px;color:var(--gold)}
+.pen button{min-height:38px;font-size:14px;font-weight:800}
+.pen button[aria-pressed=true]{background:var(--gold);color:#1a1300}
+.filt{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.filt button{font-size:14px;font-weight:800;min-height:38px}
+.filt button[aria-pressed=true]{background:var(--blue);color:#04121f}
+</style>
+<section class="wrap" id="vMat" hidden>
+  <div class="filt" id="filt"><button data-f="todo">Do rozegrania</button><button data-f="all">Wszystkie</button><button data-f="done">Rozegrane</button></div>
+  <div id="rounds"></div>
+</section>
+
+<section class="wrap" id="vPo" hidden>
+  <div id="poBody"></div>
+</section>
+
+<style>
+.dang{background:#3a1416;color:#ffb3b5;font-weight:800;width:100%;margin-top:10px}
+</style>
+<section class="wrap" id="vSet" hidden>
+  <div class="card setup">
+    <h2>Ustawienia</h2>
+    <p id="setInfo"></p>
+    <button class="dang" id="reset">Zakończ i zacznij nową ligę</button>
+    <p style="margin-top:12px;font-size:14px">Wszystko zapisuje się samo w tej przeglądarce – możesz zamknąć stronę i wrócić.</p>
+  </div>
+</section>
+
+<style>
+.champ{position:fixed;inset:0;background:rgba(0,0,0,.78);display:grid;place-items:center;padding:16px;z-index:60;overflow:hidden}
+.cbox{position:relative;z-index:2;background:linear-gradient(180deg,#1d3a27,#10241a);border:3px solid var(--gold);border-radius:22px;padding:26px 22px;text-align:center;width:min(440px,100%)}
+.cbox .cup{font-size:64px;line-height:1}
+.cbox small{display:block;color:var(--gold);font-weight:900;letter-spacing:.06em;margin-top:8px}
+.cbox h2{margin:6px 0 2px;font-size:clamp(34px,9vw,52px);font-weight:900;line-height:1.02;overflow-wrap:anywhere}
+.cbox p{color:var(--mut);margin:0 0 16px}
+.cbox button{background:var(--gold);color:#1a1300;font-weight:900;width:100%}
+.conf{position:absolute;top:-20px;width:10px;height:16px;border-radius:2px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+</style>
+<div class="champ" id="champ" hidden><div class="cbox"><div class="cup">🏆</div><small>MISTRZ LIGI</small><h2 id="chName"></h2><p id="chTeam"></p><button id="chOk">Super!</button></div></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LS = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
+
+let S = null;
+try { S = JSON.parse(LS.get('liga-sylwester')); } catch (_) {}
+if (!S || !Array.isArray(S.players)) S = { players: [{ n: '', t: '' }, { n: '', t: '' }, { n: '', t: '' }, { n: '', t: '' }], two: false, po: 'final', matches: [], playoff: [], started: false, champShown: false };
+const save = () => LS.set('liga-sylwester', JSON.stringify(S));
+let tab = 'tab', filt = 'todo';
+
+// ---------- ustawienia ----------
+function drawSetup() {
+  $('plist').innerHTML = S.players.map((p, i) => `<div class="prow"><input data-i="${i}" data-k="n" maxlength="18" placeholder="Gracz ${i + 1}" value="${esc(p.n)}" aria-label="Imię gracza ${i + 1}" autocomplete="off"><input data-i="${i}" data-k="t" maxlength="22" placeholder="Drużyna" value="${esc(p.t)}" aria-label="Drużyna gracza ${i + 1}" autocomplete="off"><button data-rm="${i}" aria-label="Usuń gracza" ${S.players.length <= 2 ? 'disabled' : ''}>✕</button></div>`).join('');
+  $('addP').disabled = S.players.length >= 16;
+  $('optTwo').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.v === '1') === S.two));
+  $('optPo').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.po));
+  const n = S.players.length, games = n * (n - 1) / 2 * (S.two ? 2 : 1);
+  $('warn').textContent = `${n} graczy → ${games} meczów w lidze` + (S.po === 'semi' && n < 4 ? ' · Półfinały potrzebują min. 4 graczy' : '');
+}
+$('plist').addEventListener('input', e => { const i = e.target.dataset.i; if (i !== undefined) { S.players[+i][e.target.dataset.k] = e.target.value; save(); } });
+$('plist').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b && S.players.length > 2) { S.players.splice(+b.dataset.rm, 1); save(); drawSetup(); } });
+$('addP').onclick = () => { if (S.players.length < 16) { S.players.push({ n: '', t: '' }); save(); drawSetup(); const ins = $('plist').querySelectorAll('input[data-k="n"]'); ins[ins.length - 1].focus(); } };
+$('optTwo').onclick = e => { const b = e.target.closest('button'); if (b) { S.two = b.dataset.v === '1'; save(); drawSetup(); } };
+$('optPo').onclick = e => { const b = e.target.closest('button'); if (b) { S.po = b.dataset.v; save(); drawSetup(); } };
+
+// terminarz metodą „kółka”
+function schedule(n, two) {
+  const ids = [...Array(n).keys()];
+  if (n % 2) ids.push(-1);
+  const m = ids.length, rounds = [];
+  let arr = ids.slice();
+  for (let r = 0; r < m - 1; r++) {
+    const games = [];
+    for (let i = 0; i < m / 2; i++) {
+      let h = arr[i], a = arr[m - 1 - i];
+      if (h === -1 || a === -1) continue;
+      if ((r + i) % 2) [h, a] = [a, h];
+      games.push({ r: r + 1, h, a, hg: null, ag: null });
+    }
+    rounds.push(games);
+    arr = [arr[0], arr[m - 1], ...arr.slice(1, m - 1)];
+  }
+  let all = rounds.flat();
+  if (two) all = all.concat(rounds.flat().map(g => ({ r: g.r + m - 1, h: g.a, a: g.h, hg: null, ag: null })));
+  return all;
+}
+$('start').onclick = () => {
+  S.players = S.players.map((p, i) => ({ n: p.n.trim() || 'Gracz ' + (i + 1), t: p.t.trim() }));
+  if (S.po === 'semi' && S.players.length < 4) S.po = 'final';
+  S.matches = schedule(S.players.length, S.two);
+  S.playoff = []; S.started = true; S.champShown = false; tab = 'mat'; filt = 'todo';
+  save(); show();
+};
+
+// ---------- tabela ----------
+function standings() {
+  const T = S.players.map((p, i) => ({ i, n: p.n, t: p.t, m: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, form: [] }));
+  for (const g of S.matches) {
+    if (g.hg === null) continue;
+    const H = T[g.h], A = T[g.a];
+    H.m++; A.m++; H.gf += g.hg; H.ga += g.ag; A.gf += g.ag; A.ga += g.hg;
+    if (g.hg > g.ag) { H.w++; A.l++; H.pts += 3; H.form.push('W'); A.form.push('L'); }
+    else if (g.hg < g.ag) { A.w++; H.l++; A.pts += 3; A.form.push('W'); H.form.push('L'); }
+    else { H.d++; A.d++; H.pts++; A.pts++; H.form.push('D'); A.form.push('D'); }
+  }
+  return T.sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || x.n.localeCompare(y.n, 'pl'));
+}
+const playedCount = () => S.matches.filter(g => g.hg !== null).length;
+const leagueDone = () => S.matches.length > 0 && playedCount() === S.matches.length;
+const qualN = () => S.po === 'final' ? 2 : S.po === 'semi' ? 4 : 1;
+const nm = i => S.players[i].n;
+const FL = { W: 'W', D: 'R', L: 'P' };
+
+function drawTable() {
+  const T = standings(), done = playedCount(), all = S.matches.length;
+  $('progTxt').textContent = `Rozegrano ${done} z ${all} meczów`;
+  $('progBar').style.width = (all ? done / all * 100 : 0) + '%';
+  const q = qualN();
+  $('table').innerHTML = `<tr><th>#</th><th class="pl">Gracz</th><th>M</th><th class="x">W</th><th class="x">R</th><th class="x">P</th><th>Bramki</th><th>+/−</th><th>Pkt</th><th class="x">Forma</th></tr>` +
+    T.map((r, k) => `<tr class="${k < q && S.po !== 'none' ? 'q' : ''}"><td class="pos">${k + 1}</td><td class="pl"><b>${esc(r.n)}</b>${r.t ? `<small>${esc(r.t)}</small>` : ''}</td><td>${r.m}</td><td class="x">${r.w}</td><td class="x">${r.d}</td><td class="x">${r.l}</td><td>${r.gf}:${r.ga}</td><td>${r.gf - r.ga > 0 ? '+' : ''}${r.gf - r.ga}</td><td class="pts">${r.pts}</td><td class="x"><span class="form">${r.form.slice(-5).map(f => `<i class="${f}">${FL[f]}</i>`).join('')}</span></td></tr>`).join('');
+  $('legend').textContent = 'M – mecze, W – wygrane, R – remisy, P – porażki (na telefonie obróć ekran poziomo, żeby je zobaczyć). Wygrana 3 pkt, remis 1 pkt. Przy równych punktach decyduje różnica bramek, potem bramki strzelone.' + (S.po === 'final' ? ' Złote miejsca 1–2 grają finał.' : S.po === 'semi' ? ' Złote miejsca 1–4 grają półfinały.' : '');
+  // ciekawostki
+  const played = S.matches.filter(g => g.hg !== null);
+  const facts = [];
+  if (played.length) {
+    const atk = T.slice().sort((a, b) => b.gf - a.gf)[0];
+    const def = T.filter(r => r.m).sort((a, b) => a.ga / a.m - b.ga / b.m)[0];
+    const big = played.slice().sort((a, b) => Math.abs(b.hg - b.ag) - Math.abs(a.hg - a.ag) || (b.hg + b.ag) - (a.hg + a.ag))[0];
+    const goals = played.reduce((s, g) => s + g.hg + g.ag, 0);
+    facts.push(['Najlepszy atak', atk.n, `${atk.gf} bramek`]);
+    if (def) facts.push(['Najlepsza obrona', def.n, `${def.ga} straconych w ${def.m} meczach`]);
+    facts.push(['Najwyższy wynik', `${nm(big.h)} ${big.hg}:${big.ag} ${nm(big.a)}`, `kolejka ${big.r}`]);
+    facts.push(['Bramki w lidze', String(goals), `średnio ${(goals / played.length).toFixed(1).replace('.', ',')} na mecz`]);
+  }
+  $('facts').innerHTML = facts.map(f => `<div class="fact"><small>${f[0]}</small><b>${esc(f[1])}</b><span>${esc(f[2])}</span></div>`).join('');
+}
+
+// ---------- mecze ----------
+function matchCard(g, key, extra = '') {
+  const P = S.players, done = g.hg !== null;
+  const hw = done && (g.hg > g.ag || (g.hg === g.ag && g.pen === 'h'));
+  const aw = done && (g.ag > g.hg || (g.hg === g.ag && g.pen === 'a'));
+  return `<div class="m${done ? ' done' : ''}" data-key="${key}">
+    <div class="h${hw ? ' win' : ''}"><b>${esc(P[g.h].n)}</b>${P[g.h].t ? `<small>${esc(P[g.h].t)}</small>` : ''}</div>
+    <div class="sc"><input inputmode="numeric" pattern="[0-9]*" maxlength="2" data-s="h" value="${done ? g.hg : ''}" aria-label="Bramki ${esc(P[g.h].n)}"><span>:</span><input inputmode="numeric" pattern="[0-9]*" maxlength="2" data-s="a" value="${done ? g.ag : ''}" aria-label="Bramki ${esc(P[g.a].n)}"></div>
+    <div class="a${aw ? ' win' : ''}"><b>${esc(P[g.a].n)}</b>${P[g.a].t ? `<small>${esc(P[g.a].t)}</small>` : ''}</div>
+    ${extra}
+    <div class="act"><button class="sv" data-a="save">${done ? 'Popraw wynik' : 'Zapisz wynik'}</button>${done ? '<button class="cl" data-a="clear">Usuń wynik</button>' : ''}</div>
+  </div>`;
+}
+function drawMatches() {
+  $('filt').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filt));
+  const R = {};
+  S.matches.forEach((g, i) => { (R[g.r] = R[g.r] || []).push(i); });
+  const n = S.players.length;
+  let html = '';
+  for (const r of Object.keys(R).sort((a, b) => a - b)) {
+    const list = R[r].filter(i => filt === 'all' || (filt === 'todo' ? S.matches[i].hg === null : S.matches[i].hg !== null));
+    if (!list.length) continue;
+    let bye = '';
+    if (n % 2) { const inR = new Set(R[r].flatMap(i => [S.matches[i].h, S.matches[i].a])); const b = [...Array(n).keys()].find(i => !inR.has(i)); if (b !== undefined) bye = `<div class="bye">Pauzuje: ${esc(nm(b))}</div>`; }
+    html += `<div class="round"><h3>KOLEJKA ${r}</h3>${bye}${list.map(i => matchCard(S.matches[i], 'L' + i)).join('')}</div>`;
+  }
+  if (!html) html = `<div class="card" style="text-align:center"><b>${filt === 'todo' ? 'Wszystkie mecze ligowe rozegrane! 🎉' : 'Brak meczów.'}</b>${filt === 'todo' && S.po !== 'none' ? '<p style="color:var(--mut)">Przejdź do zakładki Finał.</p>' : ''}</div>`;
+  $('rounds').innerHTML = html;
+}
+$('filt').onclick = e => { const b = e.target.closest('button'); if (b) { filt = b.dataset.f; drawMatches(); } };
+
+function readScore(card) {
+  const h = card.querySelector('[data-s="h"]').value.trim(), a = card.querySelector('[data-s="a"]').value.trim();
+  if (!/^\d{1,2}$/.test(h) || !/^\d{1,2}$/.test(a)) return null;
+  return [+h, +a];
+}
+function getMatch(key) { return key[0] === 'L' ? S.matches[+key.slice(1)] : S.playoff[+key.slice(1)]; }
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-a]'); if (!btn) return;
+  const card = btn.closest('.m'); if (!card) return;
+  const g = getMatch(card.dataset.key);
+  if (btn.dataset.a === 'clear') { g.hg = g.ag = null; delete g.pen; if (card.dataset.key[0] === 'L') { S.playoff = []; S.champShown = false; } else trimPlayoff(card.dataset.key); save(); refresh(); return; }
+  if (btn.dataset.a === 'pen') { g.pen = btn.dataset.w; trimPlayoff(card.dataset.key); save(); refresh(); return; }
+  const sc = readScore(card);
+  if (!sc) { card.querySelector('input').focus(); flash(card); return; }
+  const wasL = card.dataset.key[0] === 'L', before = leagueDone();
+  [g.hg, g.ag] = sc;
+  if (!wasL && g.hg !== g.ag) delete g.pen;
+  if (wasL) { S.playoff = []; S.champShown = false; } else trimPlayoff(card.dataset.key);
+  save(); refresh();
+  if (wasL && !before && leagueDone() && S.po === 'none') champion();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('.sc input')) { e.preventDefault(); const card = e.target.closest('.m'); const ins = card.querySelectorAll('input'); if (e.target === ins[0]) ins[1].focus(); else card.querySelector('[data-a="save"]').click(); }
+});
+function flash(el) { el.animate([{ borderColor: '#ff5a5f' }, { borderColor: 'transparent' }], { duration: 700 }); }
+
+// ---------- finał / półfinały ----------
+function winnerOf(g) { if (g.hg === null) return null; if (g.hg > g.ag) return g.h; if (g.ag > g.hg) return g.a; return g.pen === 'h' ? g.h : g.pen === 'a' ? g.a : null; }
+function trimPlayoff(key) { S.champShown = false; if (S.po === 'semi' && +key.slice(1) < 2 && S.playoff.length === 3) S.playoff.length = 2; }
+function ensurePlayoff() {
+  if (!leagueDone() || S.po === 'none') return;
+  const T = standings();
+  if (!S.playoff.length) {
+    if (S.po === 'final') S.playoff = [{ st: 'FINAŁ', h: T[0].i, a: T[1].i, hg: null, ag: null }];
+    else S.playoff = [{ st: 'PÓŁFINAŁ 1 (1. – 4.)', h: T[0].i, a: T[3].i, hg: null, ag: null }, { st: 'PÓŁFINAŁ 2 (2. – 3.)', h: T[1].i, a: T[2].i, hg: null, ag: null }];
+  }
+  if (S.po === 'semi' && S.playoff.length === 2) {
+    const w1 = winnerOf(S.playoff[0]), w2 = winnerOf(S.playoff[1]);
+    if (w1 !== null && w2 !== null) S.playoff.push({ st: 'FINAŁ', h: w1, a: w2, hg: null, ag: null });
+  }
+  save();
+}
+function drawPo() {
+  if (S.po === 'none') { $('poBody').innerHTML = ''; return; }
+  if (!leagueDone()) {
+    const left = S.matches.length - playedCount();
+    $('poBody').innerHTML = `<div class="card" style="text-align:center"><div style="font-size:48px">🏆</div><h2 style="margin:6px 0">${S.po === 'final' ? 'Finał' : 'Półfinały i finał'}</h2><p style="color:var(--mut)">Odblokuje się po rozegraniu całej ligi. Zostało ${left} ${left === 1 ? 'mecz' : left % 10 >= 2 && left % 10 <= 4 && (left % 100 < 12 || left % 100 > 14) ? 'mecze' : 'meczów'}.</p></div>`;
+    return;
+  }
+  ensurePlayoff();
+  const html = S.playoff.map((g, i) => {
+    let extra = '';
+    if (g.hg !== null && g.hg === g.ag) extra = `<div class="pen">Remis – kto wygrał karne?<button data-a="pen" data-w="h" aria-pressed="${g.pen === 'h'}">${esc(nm(g.h))}</button><button data-a="pen" data-w="a" aria-pressed="${g.pen === 'a'}">${esc(nm(g.a))}</button></div>`;
+    return `<div class="round"><h3>${g.st}</h3>${matchCard(g, 'P' + i, extra)}</div>`;
+  }).join('');
+  const fin = S.playoff[S.playoff.length - 1];
+  const champ = fin.st === 'FINAŁ' ? winnerOf(fin) : null;
+  $('poBody').innerHTML = html + (S.po === 'semi' && S.playoff.length === 2 ? '<p style="color:var(--mut);text-align:center">Finał pojawi się, gdy oba półfinały będą rozstrzygnięte.</p>' : '') +
+    (champ !== null ? `<div class="card" style="text-align:center;border:2px solid var(--gold)"><div style="font-size:40px">🏆</div><small style="color:var(--gold);font-weight:900">MISTRZ</small><h2 style="margin:4px 0;font-size:34px">${esc(nm(champ))}</h2><button id="again" style="background:var(--gold);color:#1a1300;font-weight:900">Pokaż ceremonię</button></div>` : '');
+  if (champ !== null) { $('again').onclick = () => champion(champ); if (!S.champShown) { S.champShown = true; save(); champion(champ); } }
+}
+
+// ---------- mistrz ----------
+function champion(i) {
+  if (i === undefined) { i = standings()[0].i; }
+  $('chName').textContent = nm(i);
+  $('chTeam').textContent = S.players[i].t ? 'grał drużyną ' + S.players[i].t : '';
+  const c = $('champ'); c.hidden = false;
+  c.querySelectorAll('.conf').forEach(x => x.remove());
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const cols = ['#ffc83d', '#2ecc71', '#ffffff', '#5ab0ff', '#ff5a5f'];
+    for (let k = 0; k < 90; k++) { const s = document.createElement('i'); s.className = 'conf'; s.style.left = Math.random() * 100 + '%'; s.style.background = cols[k % cols.length]; s.style.animationDuration = 2 + Math.random() * 2.5 + 's'; s.style.animationDelay = Math.random() * 1.2 + 's'; c.appendChild(s); }
+  }
+}
+$('chOk').onclick = () => { $('champ').hidden = true; };
+
+// ---------- ustawienia ligi ----------
+let rArm = 0;
+$('reset').onclick = () => {
+  if (Date.now() - rArm > 3000) { rArm = Date.now(); $('reset').textContent = 'Na pewno? Kliknij jeszcze raz'; setTimeout(() => { $('reset').textContent = 'Zakończ i zacznij nową ligę'; }, 3000); return; }
+  S.started = false; S.matches = []; S.playoff = []; save(); show();
+};
+
+// ---------- nawigacja ----------
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; show(); } };
+function refresh() {
+  if (tab === 'tab') drawTable(); else if (tab === 'mat') drawMatches(); else if (tab === 'po') drawPo();
+}
+function show() {
+  $('vSetup').hidden = S.started; $('tabs').hidden = !S.started;
+  ['tab', 'mat', 'po', 'set'].forEach(t => { $('v' + t[0].toUpperCase() + t.slice(1)).hidden = !S.started || tab !== t; });
+  $('tabPo').hidden = S.po === 'none';
+  $('tabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tab));
+  if (!S.started) { $('sub').textContent = 'TURNIEJ FC Z KOLEGAMI'; drawSetup(); return; }
+  $('sub').textContent = `${S.players.length} GRACZY · ${S.two ? 'MECZ I REWANŻ' : 'KAŻDY Z KAŻDYM'}${S.po === 'final' ? ' · FINAŁ' : S.po === 'semi' ? ' · PÓŁFINAŁY' : ''}`;
+  $('setInfo').textContent = `Liga: ${S.players.map(p => p.n).join(', ')}.`;
+  refresh();
+}
+show();
+}
+</script>
+</body>
+</html>
